@@ -17,8 +17,5 @@
 
 pub mod auth;
 pub mod deferred_polling;
-pub mod messages;
 pub mod raw_command;
 pub mod server;
-pub mod streams;
-pub mod topics;
