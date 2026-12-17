@@ -85,4 +85,17 @@ public interface ConsumerOffsetsClient {
 
     Optional<ConsumerOffsetInfo> getConsumerOffset(
             StreamId streamId, TopicId topicId, Optional<Long> partitionId, Consumer consumer);
+
+    /**
+     * Deletes a stored consumer offset. The server deletes the offset of a consumer group only for the member it
+     * assigned the partition to, and refuses the delete of an offset that does not exist.
+     */
+    void deleteConsumerOffset(StreamId streamId, TopicId topicId, Optional<Long> partitionId, Consumer consumer);
+
+    /**
+     * Deletes the offset of the partition of {@code checkpoint}, under the history of that partition, so the delete is
+     * refused once the partition was deleted and recreated or its owner changed. The offset of the checkpoint is not
+     * used. HTTP sends no context with a delete, so there the server deletes the offset of the partition it holds.
+     */
+    void deleteConsumerPosition(StreamId streamId, TopicId topicId, Consumer consumer, Checkpoint checkpoint);
 }
