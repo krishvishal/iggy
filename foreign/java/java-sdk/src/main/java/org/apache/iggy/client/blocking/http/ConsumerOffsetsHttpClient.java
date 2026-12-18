@@ -19,15 +19,19 @@
 
 package org.apache.iggy.client.blocking.http;
 
+import org.apache.hc.core5.http.NameValuePair;
 import org.apache.hc.core5.http.message.BasicNameValuePair;
 import org.apache.iggy.client.blocking.ConsumerOffsetsClient;
 import org.apache.iggy.consumergroup.Consumer;
 import org.apache.iggy.consumeroffset.ConsumerOffsetInfo;
 import org.apache.iggy.identifier.StreamId;
 import org.apache.iggy.identifier.TopicId;
+import org.apache.iggy.message.Checkpoint;
 import org.apache.iggy.partition.PartitionContext;
 
 import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 class ConsumerOffsetsHttpClient implements ConsumerOffsetsClient {
@@ -77,6 +81,33 @@ class ConsumerOffsetsHttpClient implements ConsumerOffsetsClient {
                 new BasicNameValuePair(
                         "partition_id", partitionId.map(Object::toString).orElse(DEFAULT_PARTITION_ID)));
         return httpClient.executeWithOptionalResponse(request, ConsumerOffsetInfo.class);
+    }
+
+    @Override
+    public void deleteConsumerOffset(
+            StreamId streamId, TopicId topicId, Optional<Long> partitionId, Consumer consumer) {
+        delete(streamId, topicId, partitionId, consumer, Optional.empty());
+    }
+
+    /** The HTTP delete has no field for a context, so the context only selects the progress block that refuses it. */
+    @Override
+    public void deleteConsumerPosition(StreamId streamId, TopicId topicId, Consumer consumer, Checkpoint checkpoint) {
+        delete(streamId, topicId, Optional.of(checkpoint.partitionId()), consumer, Optional.of(checkpoint.context()));
+    }
+
+    private void delete(
+            StreamId streamId,
+            TopicId topicId,
+            Optional<Long> partitionId,
+            Consumer consumer,
+            Optional<PartitionContext> context) {
+        httpClient.checkProgress(InternalHttpClient.ProgressKey.of(streamId, topicId, partitionId, context));
+        List<NameValuePair> query = new ArrayList<>();
+        query.add(new BasicNameValuePair(CONSUMER_KIND, kind(consumer)));
+        partitionId.ifPresent(id -> query.add(new BasicNameValuePair("partition_id", id.toString())));
+        var path =
+                path(streamId, topicId) + "/" + PathSegment.encode(consumer.id().toString(), "Consumer id");
+        httpClient.execute(httpClient.prepareDeleteRequest(path, query.toArray(NameValuePair[]::new)));
     }
 
     private void store(StreamId streamId, TopicId topicId, StoreConsumerOffset command) {
